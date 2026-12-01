@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f5ee">
+  <title>Ayah — Learn with intention</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="appView" class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="#"><span class="brand-mark">ا</span> ayah<span class="brand-period">.</span></a>
+      <div class="side-label">YOUR SPACE</div>
+      <button class="nav-item active"><span class="nav-icon">◫</span> Overview</button>
+      <button class="nav-item" id="focusNav"><span class="nav-icon">＋</span> Log a session</button>
+      <div class="sidebar-bottom">
+        <div class="side-label">PERSONAL SPACE</div>
+        <div class="user-card"><div class="avatar" id="sideAvatar">ا</div><div class="user-meta"><b id="sideName">Your learning</b><span>Saved in this browser</span></div></div>
+      </div>
+    </aside>
+
+    <main class="dashboard">
+      <header class="topbar"><div class="breadcrumb">YOUR SPACE <span>/</span> OVERVIEW</div><div class="top-date" id="topDate"></div></header>
+      <section class="welcome-row"><div><div class="eyebrow"><span class="eyebrow-line"></span> YOUR PRACTICE, IN PERSPECTIVE</div><h1>As-salamu alaykum,<br><em id="welcomeName">friend</em>.</h1><p>Every minute you give these words is a minute well spent.</p></div><div class="year-stamp"><span>YOUR YEAR</span><b id="yearStamp"></b><span class="stamp-star">✳</span></div></section>
+
+      <section class="stats-row" aria-label="Your learning stats">
+        <article class="stat-card"><span class="stat-label">TOTAL THIS YEAR</span><div class="stat-value"><b id="totalMinutes">0</b><small>min</small></div><span class="stat-foot">Time spent learning</span><span class="stat-mark">↗</span></article>
+        <article class="stat-card"><span class="stat-label">ACTIVE DAYS</span><div class="stat-value"><b id="activeDays">0</b><small>days</small></div><span class="stat-foot">Days you showed up</span><span class="stat-mark">◷</span></article>
+        <article class="stat-card streak-card"><span class="stat-label">CURRENT STREAK</span><div class="stat-value"><b id="streakDays">0</b><small>days</small></div><span class="stat-foot">One day at a time</span><span class="stat-mark">✳</span></article>
+      </section>
+
+      <section class="heat-section panel"><div class="section-heading"><div><span class="section-kicker">CONSISTENCY IS ITS OWN KIND OF PROGRESS</span><h2>Your learning year</h2></div><div class="heat-legend"><span>Less</span><i class="level-0"></i><i class="level-1"></i><i class="level-2"></i><i class="level-3"></i><i class="level-4"></i><span>More</span></div></div><div class="heat-scroll"><div class="month-labels" id="monthLabels"></div><div class="heat-body"><div class="weekday-labels"><span></span><span>Mon</span><span></span><span>Wed</span><span></span><span>Fri</span><span></span></div><div class="heatmap" id="heatmap" aria-label="Daily learning minutes throughout the year"></div></div></div><div class="heat-foot"><span id="heatSummary">Your year is waiting for its first page.</span><span>Each square is one day · hover to see minutes</span></div></section>
+
+      <section class="lower-grid">
+        <article class="log-panel panel" id="logPanel"><div class="section-heading"><div><span class="section-kicker">A MOMENT FOR THE WORDS</span><h2>Log today's learning</h2></div><span class="log-spark">✳</span></div><p class="panel-copy">A lesson, a page, a few new roots. It all counts.</p><form id="logForm" class="log-form"><label class="field">MINUTES SPENT TODAY<div class="number-wrap"><input type="number" id="minutesInput" min="1" max="1440" placeholder="20" required><span>min</span></div></label><label class="field">A NOTE FOR YOURSELF <span class="optional">OPTIONAL</span><input type="text" id="noteInput" maxlength="100" placeholder="What did you study?" /></label><button class="primary-button log-button" type="submit">Save today's session <span>↗</span></button><p class="form-error" id="logMessage" role="status"></p></form></article>
+        <article class="profile-panel panel"><div class="section-heading"><div><span class="section-kicker">MAKE THIS SPACE YOURS</span><h2>Your name</h2></div><span class="profile-icon">✳</span></div><p class="panel-copy">This is how your name appears at the top of your tracker.</p><form id="profileForm"><label class="field">NAME TO DISPLAY<input id="profileName" type="text" maxlength="32" autocomplete="name" placeholder="e.g. Amina" required></label><button class="primary-button profile-save" type="submit">Save name <span>↗</span></button><p class="form-error" id="profileMessage" role="status"></p></form><div class="backup-actions"><button type="button" id="exportButton" class="text-button">↓ Download a backup</button><button type="button" id="importButton" class="text-button">↑ Restore from backup</button><input id="importFile" type="file" accept="application/json,.json" class="hidden"></div><p class="profile-foot">Your data stays in this browser. Back it up before switching devices or clearing browser data.</p></article>
+      </section>
+      <section class="notes-panel panel"><div class="section-heading"><div><span class="section-kicker">SMALL MOMENTS, KEPT</span><h2>Your learning notes</h2></div><span class="notes-icon">✎</span></div><div id="notesList" class="notes-list"><p class="notes-empty">Your notes will appear here after you save a session.</p></div></section>
+      <footer class="page-footer"><span>AYAH <b>·</b> LEARN WITH INTENTION</span><span>“And say: My Lord, increase me in knowledge.” <i>— 20:114</i></span></footer>
+    </main>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
