@@ -37,7 +37,10 @@ function loadData() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
     if (saved && typeof saved === 'object') {
-      return {name:typeof saved.name === 'string' ? saved.name.trim().slice(0,32) : '', logs:cleanLogs(saved.logs)};
+      const previous=saved.previous && typeof saved.previous==='object'
+        ? {name:typeof saved.previous.name==='string'?saved.previous.name.trim().slice(0,32):'',logs:cleanLogs(saved.previous.logs)}
+        : null;
+      return {name:typeof saved.name === 'string' ? saved.name.trim().slice(0,32) : '', logs:cleanLogs(saved.logs), previous};
     }
   } catch { /* Recover below from the previous app version or start fresh. */ }
   const migrated = migrateOldProgress();
@@ -46,7 +49,11 @@ function loadData() {
 }
 let data = loadData();
 
-function persistData() { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); }
+function snapshotCurrent() { return {name:data.name,logs:cleanLogs(data.logs)}; }
+function persistData(previous=data.previous) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({name:data.name,logs:data.logs,previous}));
+  data.previous=previous;
+}
 function localDate(date = new Date()) {
   return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
 }
@@ -101,8 +108,19 @@ function renderHeatmap(daily, year) {
   }
   const active=Object.keys(daily).filter(date=>daily[date]>0).length;
   document.getElementById('heatSummary').textContent=active
-    ? `${active} ${active===1?'day':'days'} of learning so far this year.`
+    ? `${active} ${active===1?'day':'days'} of learning in ${year}.`
     : 'Your year is waiting for its first page.';
+}
+function populateYearSelect(preferredYear) {
+  const currentYear=new Date().getFullYear();
+  const loggedYears=data.logs.map(log=>Number(log.date.slice(0,4))).filter(year=>Number.isInteger(year)&&year<=currentYear);
+  const firstYear=loggedYears.length?Math.min(...loggedYears):currentYear;
+  const years=Array.from({length:currentYear-firstYear+1},(_,index)=>currentYear-index);
+  const select=document.getElementById('yearSelect');
+  select.innerHTML=years.map(year=>`<option value="${year}">${year}</option>`).join('');
+  const selected=years.includes(Number(preferredYear))?Number(preferredYear):currentYear;
+  select.value=String(selected);
+  return selected;
 }
 function renderNotes() {
   const notes=data.logs.filter(log=>typeof log.note==='string'&&log.note.trim()).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,8);
@@ -113,8 +131,8 @@ function renderNotes() {
     return `<article class="note-entry"><span class="note-date">${escapeText(date)} <i>·</i> ${Number(log.minutes)||0} min</span><p>${escapeText(log.note)}</p></article>`;
   }).join('');
 }
-function renderDashboard() {
-  const year=new Date().getFullYear();
+function renderDashboard(preferredYear) {
+  const year=populateYearSelect(preferredYear ?? Number(document.getElementById('yearSelect').value) ?? new Date().getFullYear());
   const daily=totalsFor(year);
   const total=Object.values(daily).reduce((sum,minutes)=>sum+minutes,0);
   const activeDays=Object.keys(daily).filter(date=>daily[date]>0).length;
@@ -122,8 +140,11 @@ function renderDashboard() {
   document.getElementById('profileName').value=data.name;
   document.getElementById('sideName').textContent=data.name || 'Your learning';
   document.getElementById('sideAvatar').textContent=data.name ? data.name.charAt(0).toUpperCase() : 'ا';
+  document.getElementById('previousExportButton').disabled=!data.previous;
   document.getElementById('totalMinutes').textContent=total.toLocaleString();
   document.getElementById('activeDays').textContent=activeDays;
+  document.getElementById('totalYearLabel').textContent=`TOTAL IN ${year}`;
+  document.getElementById('activeYearLabel').textContent=`ACTIVE DAYS IN ${year}`;
   document.getElementById('streakDays').textContent=getStreak();
   document.getElementById('yearStamp').textContent=year;
   document.getElementById('topDate').textContent=new Date().toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',year:'numeric'}).toUpperCase();
@@ -135,14 +156,17 @@ document.getElementById('focusNav').addEventListener('click',()=>{
   document.getElementById('logPanel').scrollIntoView({behavior:'smooth',block:'center'});
   document.getElementById('minutesInput').focus({preventScroll:true});
 });
+document.getElementById('yearSelect').addEventListener('change',event=>renderDashboard(Number(event.target.value)));
 document.getElementById('profileForm').addEventListener('submit',event=>{
   event.preventDefault();
   const message=document.getElementById('profileMessage');
   const name=document.getElementById('profileName').value.trim().slice(0,32);
   if (!name) { message.textContent='Enter a name to display.'; return; }
-  data.name=name;
-  try { persistData(); renderDashboard(); message.textContent='Name saved on this device.'; }
-  catch { message.textContent='Could not save right now. Check this browser’s storage settings.'; }
+  const oldData=data;
+  const prior=snapshotCurrent();
+  data={...data,name};
+  try { persistData(prior); renderDashboard(); message.textContent='Name saved on this device.'; }
+  catch { data=oldData; message.textContent='Could not save right now. Check this browser’s storage settings.'; }
 });
 document.getElementById('logForm').addEventListener('submit',event=>{
   event.preventDefault();
@@ -151,24 +175,53 @@ document.getElementById('logForm').addEventListener('submit',event=>{
   if (!Number.isInteger(minutes)||minutes<1||minutes>1440) { message.textContent='Enter a whole number of minutes between 1 and 1,440.'; return; }
   const date=localDate();
   const note=document.getElementById('noteInput').value.trim().slice(0,100);
-  const existing=data.logs.find(log=>log.date===date);
+  const oldData=data;
+  const prior=snapshotCurrent();
+  const logs=data.logs.map(log=>({...log}));
+  const existing=logs.find(log=>log.date===date);
   if (existing) { existing.minutes=Number(existing.minutes)+minutes; if(note) existing.note=note; }
-  else data.logs.push({date,minutes,note});
+  else logs.push({date,minutes,note});
+  data={...data,logs};
   try {
-    persistData();
+    persistData(prior);
     const savedMessage=existing?'Added to today’s learning. Keep going.':'Saved for today. Every little bit counts.';
     document.getElementById('minutesInput').value=''; document.getElementById('noteInput').value='';
     renderDashboard(); document.getElementById('logMessage').textContent=savedMessage;
-  } catch { message.textContent='Could not save right now. Check browser storage settings.'; }
+  } catch { data=oldData; message.textContent='Could not save right now. Check browser storage settings.'; }
 });
 
-document.getElementById('exportButton').addEventListener('click',()=>{
-  const backup={app:'ayah-personal',version:1,exportedAt:new Date().toISOString(),name:data.name,logs:data.logs};
+function downloadBackup(snapshot,filename) {
+  const backup={app:'ayah-personal',version:1,exportedAt:new Date().toISOString(),name:snapshot.name,logs:snapshot.logs};
   const file=new Blob([JSON.stringify(backup,null,2)],{type:'application/json'});
   const url=URL.createObjectURL(file);
-  const link=document.createElement('a'); link.href=url; link.download=`ayah-learning-backup-${localDate()}.json`; link.click();
-  URL.revokeObjectURL(url);
+  const link=document.createElement('a'); link.href=url; link.download=filename; link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+document.getElementById('exportButton').addEventListener('click',()=>{
+  downloadBackup(snapshotCurrent(),`ayah-learning-current-${localDate()}.json`);
 });
+document.getElementById('previousExportButton').addEventListener('click',()=>{
+  if (data.previous) downloadBackup(data.previous,`ayah-learning-previous-${localDate()}.json`);
+});
+function restoreBackup(backup) {
+  if (!backup || backup.app!=='ayah-personal' || !Array.isArray(backup.logs)) {
+    throw new Error('This is not a valid Ayah JSON backup.');
+  }
+  if (backup.version!==1) throw new Error('This backup version is not supported.');
+  if (!window.confirm('Restore this backup? It will replace the progress currently saved in this browser.')) return false;
+  const oldData=data;
+  const prior=snapshotCurrent();
+  data={name:typeof backup.name==='string'?backup.name.trim().slice(0,32):'',logs:cleanLogs(backup.logs),previous:data.previous};
+  try { persistData(prior); }
+  catch { data=oldData; throw new Error('Could not save the backup in this browser.'); }
+  renderDashboard();
+  return true;
+}
+function showRestoreError(message,error) {
+  message.textContent=['This is not a valid Ayah JSON backup.','This backup version is not supported.','Could not save the backup in this browser.'].includes(error.message)
+    ? error.message
+    : 'Could not read that backup. Check that the full JSON text was copied.';
+}
 document.getElementById('importButton').addEventListener('click',()=>document.getElementById('importFile').click());
 document.getElementById('importFile').addEventListener('change',async event=>{
   const file=event.target.files?.[0];
@@ -176,12 +229,22 @@ document.getElementById('importFile').addEventListener('change',async event=>{
   if (!file) return;
   try {
     const backup=JSON.parse(await file.text());
-    if (backup.app!=='ayah-personal'||!Array.isArray(backup.logs)) throw new Error('This file is not an Ayah backup.');
-    if (!window.confirm('Restore this backup? It will replace the progress currently saved in this browser.')) return;
-    data={name:typeof backup.name==='string'?backup.name.trim().slice(0,32):'',logs:cleanLogs(backup.logs)};
-    persistData(); renderDashboard(); message.textContent='Backup restored.';
-  } catch(error) { message.textContent=error.message==='This file is not an Ayah backup.'?error.message:'Could not read that backup file.'; }
+    if (restoreBackup(backup)) message.textContent='Backup restored. Your heatmap and streak are up to date.';
+  } catch(error) { showRestoreError(message,error); }
   finally { event.target.value=''; }
+});
+document.getElementById('restoreTextButton').addEventListener('click',()=>{
+  const message=document.getElementById('profileMessage');
+  const raw=document.getElementById('backupText').value.trim();
+  message.textContent='';
+  if (!raw) { message.textContent='Paste the full contents of your .json backup first.'; return; }
+  try {
+    const backup=JSON.parse(raw);
+    if (restoreBackup(backup)) {
+      document.getElementById('backupText').value='';
+      message.textContent='Backup restored. Your heatmap and streak are up to date.';
+    }
+  } catch(error) { showRestoreError(message,error); }
 });
 
 document.getElementById('yearStamp').textContent=new Date().getFullYear();
